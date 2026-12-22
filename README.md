@@ -40,13 +40,20 @@ management_system_of_student_status/
 │       │   ├── *Servlet.java        # 控制层：登录、注册、邮件、各信息管理接口
 │       │   └── DatabaseConnectionTest.java  # 数据库连接工具
 │       └── resources/
-└── web/
-    ├── index.jsp                    # 系统入口（角色选择）
-    ├── login.jsp / register.jsp / forgot.jsp
-    ├── admin/                       # 管理员页面
-    ├── teacher/                     # 教师页面
-    ├── student/                     # 学生页面
-    └── static/                      # Layui 静态资源
+├── web/
+│   ├── index.jsp                    # 系统入口（角色选择）
+│   ├── login.jsp / register.jsp / forgot.jsp
+│   ├── admin/                       # 管理员页面
+│   ├── teacher/                     # 教师页面
+│   ├── student/                     # 学生页面
+│   └── static/                      # Layui 静态资源
+└── environment/                     # 配套运行环境
+    ├── Apache Tomcat 8.5/           # 绿色版 Tomcat，无需安装
+    │   ├── bin/startup.bat          # Windows 启动脚本
+    │   ├── conf/                    # 配置文件（端口 8080）
+    │   ├── lib/                     # 运行依赖的 jar 包
+    │   └── webapps/                 # 应用部署目录
+    └── management_system.sql        # 数据库建表 + 初始数据脚本
 ```
 
 ## 数据库设计
@@ -67,18 +74,33 @@ management_system_of_student_status/
 - JDK 1.8 及以上
 - Maven 3.x
 - MySQL 8.0
-- Tomcat 9.x（支持 Servlet 4.0）
+- Tomcat 8.5（项目 `environment` 目录已附带绿色版，无需单独安装）
 - IntelliJ IDEA（可选）
+
+## 配套运行环境
+
+项目 `environment` 目录里附带了开箱即用的运行资源，方便直接部署：
+
+- **Apache Tomcat 8.5**：绿色版，解压即用，默认端口 `8080`，启动脚本为 `bin/startup.bat`（Windows）。其 `lib` 目录已放入项目所需的 MySQL 驱动、Jackson、JavaMail 等 jar 包。
+- **management_system.sql**：由 Navicat 导出的数据库脚本（MySQL 8.0），包含四张表的建表语句和初始数据。
 
 ## 快速开始
 
-### 1. 准备数据库
+### 1. 导入数据库
 
-创建名为 `management_system` 的数据库，并根据上表结构建表，导入初始数据。
+用 MySQL 图形化工具（如 Navicat）或命令行，先创建名为 `management_system` 的数据库（字符集建议 `utf8mb4`），再导入 `environment/management_system.sql`：
+
+```bash
+# 命令行方式示例
+mysql -u root -p -e "CREATE DATABASE management_system DEFAULT CHARACTER SET utf8mb4;"
+mysql -u root -p management_system < environment/management_system.sql
+```
+
+脚本会自动建表并写入初始数据。
 
 ### 2. 修改配置
 
-在 `src/main/java/management_system/DatabaseConnectionTest.java` 中，将数据库连接地址、用户名和密码修改为你自己的环境：
+在 `src/main/java/management_system/DatabaseConnectionTest.java` 中，将数据库连接密码修改为你自己的 MySQL 密码（库名 `management_system`、用户名 `root` 一般无需改动）：
 
 ```java
 private static final String JDBC_URL = "jdbc:mysql://localhost:3306/management_system"
@@ -88,24 +110,37 @@ private static final String USERNAME = "root";
 private static final String PASSWORD = "你的数据库密码";
 ```
 
-如需使用邮箱验证码功能，还需要在 `src/main/java/management_system/JavaxJavaMailClient.java` 中配置发件邮箱、SMTP 服务器和邮箱授权码（当前代码使用 QQ 邮箱 SMTP，端口 465）。
+如需使用邮箱验证码功能，还需要在 `src/main/java/management_system/JavaxJavaMailClient.java` 中配置发件邮箱、SMTP 服务器和邮箱授权码（当前代码使用 QQ 邮箱 SMTP，端口 465；授权码已移除，需自行填入）。
 
 ### 3. 构建与部署
 
 ```bash
 # 使用 Maven 打包
 mvn clean package
-
-# 将生成的 war 包部署到 Tomcat 的 webapps 目录，或通过 IDEA 配置 Tomcat 运行
 ```
 
-启动 Tomcat 后访问 `http://localhost:8080/student-manager/`（具体路径以你的部署上下文为准）即可进入系统。
+将项目部署到配套 Tomcat，二选一：
+
+- **方式一**：把生成的 war 包复制到 `environment/Apache Tomcat 8.5/webapps/` 目录；
+- **方式二**：在 IDEA 中配置 Tomcat，指向 `environment` 里的 Tomcat 目录运行项目。
+
+双击 `environment/Apache Tomcat 8.5/bin/startup.bat` 启动 Tomcat，访问 `http://localhost:8080/student-manager/`（具体路径以你的部署上下文为准）即可进入系统。
+
+### 4. 初始账号
+
+SQL 脚本内置了三个测试账号，密码均为 `123456`：
+
+| 用户名 | 角色 | 说明 |
+| --- | --- | --- |
+| `admin` | 管理员 | 可管理学生、教师、课程、用户 |
+| `teacher` | 教师 | 可查看和管理教学相关信息 |
+| `student` | 学生 | 可查看个人信息与课程 |
 
 ## 使用说明
 
 1. 打开首页后选择对应角色入口，或直接进入登录页。
-2. 首次使用可通过注册页面创建账号并填写邮箱验证码；注册用户默认角色为 `student`。
-3. 管理员账号需在数据库的 `users` 表中将 `user_group` 设置为 `admin` 后手动创建。
+2. 使用上方初始账号登录，或在注册页面创建新账号（需填写邮箱验证码；注册用户默认角色为 `student`）。
+3. 若需要新的管理员账号，可在数据库 `users` 表中将该用户的 `user_group` 设置为 `admin`。
 4. 登录成功后，不同角色会进入各自的首页，可使用对应的管理功能。
 5. 忘记密码时可在登录页点击"忘记密码"，通过邮箱验证码重置。
 
